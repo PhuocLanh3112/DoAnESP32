@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Giám Sát & Điều Khiển Từ Xa - ESP32-S3</title>
+<title>Bảo Mật & Điều Khiển - ESP32-S3</title>
 <style>
   body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
   .box { max-width: 480px; margin: auto; }
   h2 { text-align: center; color: #38bdf8; margin-bottom: 4px; }
   .sub { text-align: center; font-size: 13px; color: #94a3b8; margin-bottom: 14px; }
-  .card { background: #1e293b; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+  .card { background: #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .stat { background: #0f172a; padding: 10px; border-radius: 8px; text-align: center; }
   .val { font-size: 20px; font-weight: bold; color: #38bdf8; margin-top: 4px; }
@@ -18,76 +18,130 @@
   .warn { color: #f87171; }
   .row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #334155; }
   .row:last-child { border-bottom: none; }
+  input { width: 100%; box-sizing: border-box; padding: 10px; margin: 8px 0; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 14px; }
   button { padding: 8px 16px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 14px; }
   .btn-on { background: #22c55e; color: #052e16; }
   .btn-off { background: #475569; color: #f8fafc; }
   .btn-mode { width: 100%; padding: 12px; font-size: 15px; background: #0284c7; color: white; margin-bottom: 8px; }
   .btn-mute { width: 100%; padding: 12px; font-size: 15px; background: #dc2626; color: white; }
+  .btn-logout { background: #334155; color: #cbd5e1; font-size: 12px; padding: 6px 12px; float: right; }
 </style>
 </head>
 <body>
 <div class="box">
-  <h2>ESP32-S3 CLOUD MONITOR</h2>
-  <div class="sub" id="conn">Đang đồng bộ dữ liệu Firebase...</div>
+  <!-- KHUNG ĐĂNG NHẬP BẢO MẬT -->
+  <div id="login-view" class="card">
+    <h2>ĐĂNG NHẬP HỆ THỐNG</h2>
+    <div class="sub">Yêu cầu xác thực quản trị viên</div>
+    <input type="email" id="email" placeholder="Email quản trị (vd: lanhphuoc0@gmail.com)">
+    <input type="password" id="pass" placeholder="Mật khẩu">
+    <button class="btn-mode" style="margin-top:8px" onclick="login()">Đăng nhập</button>
+    <div id="login-err" style="color:#f87171; font-size:13px; text-align:center;"></div>
+  </div>
 
-  <div class="card">
-    <div class="grid">
-      <div class="stat">Nhiệt độ<div class="val" id="temp">-- °C</div></div>
-      <div class="stat">Độ ẩm<div class="val" id="hum">-- %</div></div>
-      <div class="stat" id="box-fire">Lửa (GPIO11)<div class="val" id="fire">--</div></div>
-      <div class="stat" id="box-gas">Khí Gas (GPIO13)<div class="val" id="gas">--</div></div>
-      <div class="stat">Chuyển động PIR<div class="val" id="pir">--</div></div>
-      <div class="stat">Ánh sáng LDR<div class="val" id="ldr">--</div></div>
+  <!-- KHUNG GIÁM SÁT & ĐIỀU KHIỂN -->
+  <div id="app-view" style="display:none;">
+    <h2>ESP32-S3 MONITOR <button class="btn-logout" onclick="logout()">Thoát</button></h2>
+    <div class="sub" id="conn">Đang đồng bộ dữ liệu...</div>
+
+    <div class="card">
+      <div class="grid">
+        <div class="stat">Nhiệt độ<div class="val" id="temp">-- °C</div></div>
+        <div class="stat">Độ ẩm<div class="val" id="hum">-- %</div></div>
+        <div class="stat" id="box-fire">Lửa (GPIO11)<div class="val" id="fire">--</div></div>
+        <div class="stat" id="box-gas">Khí Gas (GPIO13)<div class="val" id="gas">--</div></div>
+        <div class="stat">Chuyển động PIR<div class="val" id="pir">--</div></div>
+        <div class="stat">Ánh sáng LDR<div class="val" id="ldr">--</div></div>
+      </div>
     </div>
-  </div>
 
-  <div class="card">
-    <button class="btn-mode" id="btn-mode" onclick="toggleMode()">Chế độ: TỰ ĐỘNG (AUTO)</button>
-    <button class="btn-mute" onclick="muteBuzzer()">TẮT CÒI BÁO ĐỘNG (BZ1)</button>
-  </div>
+    <div class="card">
+      <button class="btn-mode" id="btn-mode" onclick="toggleMode()">Chế độ: TỰ ĐỘNG (AUTO)</button>
+      <button class="btn-mute" onclick="muteBuzzer()">TẮT CÒI BÁO ĐỘNG (BZ1)</button>
+    </div>
 
-  <div class="card">
-    <div class="row"><span>Relay K1 (Đèn - GPIO1)</span><button id="k1" class="btn-off" onclick="toggleRelay('k1')">OFF</button></div>
-    <div class="row"><span>Relay K2 (PIR - GPIO2)</span><button id="k2" class="btn-off" onclick="toggleRelay('k2')">OFF</button></div>
-    <div class="row"><span>Relay K3 (Quạt Gas - GPIO42)</span><button id="k3" class="btn-off" onclick="toggleRelay('k3')">OFF</button></div>
-    <div class="row"><span>Relay K4 (Chữa cháy - GPIO41)</span><button id="k4" class="btn-off" onclick="toggleRelay('k4')">OFF</button></div>
+    <div class="card">
+      <div class="row"><span>Relay K1 (Đèn - GPIO1)</span><button id="k1" class="btn-off" onclick="toggleRelay('k1')">OFF</button></div>
+      <div class="row"><span>Relay K2 (PIR - GPIO2)</span><button id="k2" class="btn-off" onclick="toggleRelay('k2')">OFF</button></div>
+      <div class="row"><span>Relay K3 (Quạt Gas - GPIO42)</span><button id="k3" class="btn-off" onclick="toggleRelay('k3')">OFF</button></div>
+      <div class="row"><span>Relay K4 (Chữa cháy - GPIO41)</span><button id="k4" class="btn-off" onclick="toggleRelay('k4')">OFF</button></div>
+    </div>
   </div>
 </div>
 
 <script>
 const DB_URL = "https://doanesp32-2d63f-default-rtdb.asia-southeast1.firebasedatabase.app";
+const API_KEY = "AIzaSyCS_rOA7EjXCzvLSd8qlSi-olQ8jhwmaqQ";
+const SECRET_KEY = "S3_BAO_MAT_2026";
+
+let idToken = localStorage.getItem("fb_token") || "";
 let cur = { manual: false, k1: false, k2: false, k3: false, k4: false };
 let lockUntil = 0;
+
+if (idToken) showApp();
+
+function showApp() {
+  document.getElementById("login-view").style.display = "none";
+  document.getElementById("app-view").style.display = "block";
+  update();
+}
+
+function logout() {
+  localStorage.removeItem("fb_token");
+  idToken = "";
+  document.getElementById("app-view").style.display = "none";
+  document.getElementById("login-view").style.display = "block";
+}
+
+async function login() {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("pass").value;
+  const errBox = document.getElementById("login-err");
+  errBox.innerText = "Đang xác thực...";
+
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password, returnSecureToken: true })
+  });
+  const data = await res.json();
+  if (data.idToken) {
+    idToken = data.idToken;
+    localStorage.setItem("fb_token", idToken);
+    errBox.innerText = "";
+    showApp();
+  } else {
+    errBox.innerText = "Sai tài khoản hoặc mật khẩu!";
+  }
+}
 
 function renderControls() {
   const m = document.getElementById('btn-mode');
   m.innerText = cur.manual ? 'Chế độ: THỦ CÔNG (MANUAL)' : 'Chế độ: TỰ ĐỘNG (AUTO)';
   m.style.background = cur.manual ? '#d97706' : '#0284c7';
-  setBtn('k1', cur.k1);
-  setBtn('k2', cur.k2);
-  setBtn('k3', cur.k3);
-  setBtn('k4', cur.k4);
+  setBtn('k1', cur.k1); setBtn('k2', cur.k2); setBtn('k3', cur.k3); setBtn('k4', cur.k4);
 }
 
 async function sendCtrl(patch) {
+  if (!idToken) return;
   lockUntil = Date.now() + 2000;
   Object.assign(cur, patch);
   renderControls();
-  await fetch(DB_URL + "/ctrl.json", {
+
+  const payload = Object.assign({ key: SECRET_KEY }, patch);
+  const res = await fetch(`${DB_URL}/ctrl.json?auth=${idToken}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(patch)
+    body: JSON.stringify(payload)
   });
+  if (res.status === 401) {
+    alert("Phiên đăng nhập hết hạn, vui lòng đăng nhập lại!");
+    logout();
+  }
 }
 
-function toggleMode() {
-  sendCtrl({ manual: !cur.manual, k1: cur.k1, k2: cur.k2, k3: cur.k3, k4: cur.k4 });
-}
-
-function muteBuzzer() {
-  sendCtrl({ mute: true });
-}
-
+function toggleMode() { sendCtrl({ manual: !cur.manual, k1: cur.k1, k2: cur.k2, k3: cur.k3, k4: cur.k4 }); }
+function muteBuzzer() { sendCtrl({ mute: true }); }
 function toggleRelay(key) {
   const next = { manual: true, k1: cur.k1, k2: cur.k2, k3: cur.k3, k4: cur.k4 };
   next[key] = !cur[key];
@@ -101,12 +155,13 @@ function setBtn(id, state) {
 }
 
 async function update() {
+  if (!idToken) return;
   try {
     const r = await fetch(DB_URL + "/status.json");
     const d = await r.json();
     if (!d) return;
 
-    document.getElementById('conn').innerText = "Đã kết nối trực tuyến • Cập nhật: " + new Date().toLocaleTimeString();
+    document.getElementById('conn').innerText = "Đã xác thực & kết nối • " + new Date().toLocaleTimeString();
     document.getElementById('temp').innerText = d.temp + ' °C';
     document.getElementById('hum').innerText = d.hum + ' %';
 
@@ -132,7 +187,6 @@ async function update() {
   }
 }
 setInterval(update, 800);
-update();
 </script>
 </body>
 </html>
